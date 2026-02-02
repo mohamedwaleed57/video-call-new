@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>البث المباشر</title>
+<style>
+body { font-family: sans-serif; background: #04162a; color: #fff; text-align:center; }
+video { width: 80%; margin-top: 20px; border-radius: 15px; border: 2px solid #00b7ff; }
+button { margin-top: 15px; padding: 10px 20px; font-size:16px; cursor:pointer; }
+</style>
+</head>
+<body>
+<h1>📹 صفحة البث</h1>
+<video id="localVideo" autoplay playsinline muted></video>
+<button id="startBtn">ابدأ البث</button>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+const localVideo = document.getElementById('localVideo');
+const startBtn = document.getElementById('startBtn');
+let pc = new RTCPeerConnection();
+
+// جلب الكاميرا والميكروفون
+async function startCamera() {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    localVideo.srcObject = stream;
+    stream.getTracks().forEach(track => pc.addTrack(track, stream));
+}
+
+// تبادل ICE Candidates
+pc.onicecandidate = e => {
+    if(e.candidate) socket.emit('ice-candidate', e.candidate);
+};
+
+// استقبال الإجابة من viewer
+socket.on('answer', async answer => {
+    await pc.setRemoteDescription(answer);
+});
+
+// زر بدء البث
+startBtn.onclick = async () => {
+    await startCamera();
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    socket.emit('offer', offer);
+};
+</script>
+</body>
+</html>

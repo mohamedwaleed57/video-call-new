@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>مشاهدة البث</title>
+<style>
+body { font-family: sans-serif; background: #04162a; color: #fff; text-align:center; }
+video { width: 80%; margin-top: 20px; border-radius: 15px; border: 2px solid #00b7ff; }
+</style>
+</head>
+<body>
+<h1>👀 مشاهدة البث</h1>
+<video id="remoteVideo" autoplay playsinline controls></video>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+const remoteVideo = document.getElementById('remoteVideo');
+let pc = new RTCPeerConnection();
+
+// استقبال الفيديو
+pc.ontrack = e => {
+    remoteVideo.srcObject = e.streams[0];
+};
+
+// تبادل ICE Candidates
+pc.onicecandidate = e => {
+    if(e.candidate) socket.emit('ice-candidate', e.candidate);
+};
+
+// استقبال العرض من broadcaster
+socket.on('offer', async offer => {
+    await pc.setRemoteDescription(offer);
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    socket.emit('answer', answer);
+});
+
+// استقبال ICE Candidates
+socket.on('ice-candidate', async candidate => {
+    try { await pc.addIceCandidate(candidate); }
+    catch(e){ console.error(e); }
+});
+</script>
+</body>
+</html>
